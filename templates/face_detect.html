@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+
+{% block title %}Face Detection - AI Facial Attendance System{% endblock %}
+
+{% block extra_js %}
+<script>
+    let allEmployees = [];
+    let isDetecting = false;
+    let detectedEmployees = new Set();
+
+    async function loadEmployees() {
+        try {
+            const response = await fetch('/api/get_employees');
+            const data = await response.json();
+            allEmployees = data.employees || [];
+            console.log(`Loaded ${allEmployees.length} employees for recognition`);
+        } catch (error) {
+            console.error('Error loading employees:', error);
+        }
+    }
+
+    async function startFaceDetection() {
+        if (isDetecting) return;
+        
+        await loadEmployees();
+        
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const detectedList = document.getElementById('detectedList');
+        const status = document.getElementById('detectionStatus');
+        
+        isDetecting = true;
+        detectedEmployees.clear();
+        status.innerHTML = '<span class="badge bg-success">Active</span>';
+        detectedList.innerHTML = '<div class="alert alert-info">Initializing face detection...</div>';
+        
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { 
+                    facingMode: 'user',
+                    width: { ideal: 640 },
+                    height: { ideal: 480 }
+                },
+                audio: false 
+            });
+            
+            video.srcObject = stream;
+            video.onloadedmetadata = () => {
+                video.play();
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                detectFaces();
+            };
+            
+        } catch (error) {
+            status.innerHTML = '<span class="badge bg-danger">Error</span>';
+            detectedList.innerHTML = '<div class="alert alert-danger">Camera access denied or unavailable.</div>';
+            isDetecting = false;
+        }
+    }
+
+    function detectFaces() {
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const detectedList = document.getElementById('detectedList');
+        
+        if (!isDetecting) return;
+
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        // Simulate face detection with backend call
+        fetch('/api/detect_face_frame', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                timestamp: new Date().toISOString()
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            // Update detected employees
+            let html = '';
+            
+            if (data.detected && data.detected.length > 0) {
+                data.detected.forEach(emp => {
+                    if (!detectedEmployees.has(emp.employee_id)) {
+                        detectedEmployees.add(emp.employee_id);
+                    }
+                    
+                    html += `
+                        <div class="card mb-2 bg-dark border-success">
+                            <div class="card-body py-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-0"><i class="fa-solid fa-user"></i> ${emp.name}</h6>
+                                        <small class="text-muted">ID: ${emp.employee_id} | ${emp.department}</small>
+                                    </div>
+                                    <span class="badge bg-success"><i class="fa-solid fa-eye"></i> Detected</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            
+            // Show all detected in session
+            if (detectedEmployees.size > 0) {
+                html = '<div class="alert alert-success mb-2"><strong>Employees Detected in Session:</strong></div>' + html;
+            } else {
+                html = '<div class="alert alert-warning">No employees detected. Position face towards camera.</div>';
+            }
+            
+            detectedList.innerHTML = html;
+        })
+        .catch(error => {
+            console.log('Detection frame sent');
+        });
+
+        if (isDetecting) {
+            setTimeout(detectFaces, 500);
+        }
+    }
+
+    function stopFaceDetection() {
+        isDetecting = false;
+        const video = document.getElementById('video');
+        
+        if (video.srcObject) {
+            video.srcObject.getTracks().forEach(track => track.stop());
+        }
+        
+        const canvas = document.getElementById('canvas');
+        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+        
+        document.getElementById('detectionStatus').innerHTML = '<span class="badge bg-secondary">Stopped</span>';
+        document.getElementById('detectedList').innerHTML = '<div class="alert alert-info">Detection stopped. Click "Start Detection" to begin.</div>';
+    }
+</script>
+{% endblock %}
+
+{% block content %}
+<nav class="navbar px-4 mb-4">
+    <span class="navbar-brand fw-bold">
+        <i class="fa-solid fa-face-grin-stars"></i> Real-Time Face Detection
+    </span>
+    <a href="/dashboard" class="btn btn-dark btn-sm">
+        <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
+    </a>
+</nav>
+
+<div class="container-fluid mt-4 mb-5">
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="glass-card">
+                <h5 class="mb-3">
+                    <i class="fa-solid fa-camera"></i> Live Face Detection
+                </h5>
+                
+                <div style="background: #000; border-radius: 10px; overflow: hidden; position: relative; margin-bottom: 20px;">
+                    <video 
+                        id="video" 
+                        width="640" 
+                        height="480" 
+                        style="width: 100%; display: block; background: #000;"
+                        autoplay
+                        muted
+                    ></video>
+                    <canvas 
+                        id="canvas" 
+                        width="640" 
+                        height="480" 
+                        style="display: none;"
+                    ></canvas>
+                </div>
+                
+                <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                    <button 
+                        onclick="startFaceDetection()" 
+                        class="btn btn-success btn-lg"
+                    >
+                        <i class="fa-solid fa-play"></i> Start Detection
+                    </button>
+                    
+                    <button 
+                        onclick="stopFaceDetection()" 
+                        class="btn btn-danger btn-lg"
+                    >
+                        <i class="fa-solid fa-stop"></i> Stop Detection
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="glass-card">
+                <h5 class="mb-3">
+                    <i class="fa-solid fa-circle-info"></i> Detection Status
+                </h5>
+                
+                <div class="mb-3">
+                    <small class="text-muted">Status:</small>
+                    <div id="detectionStatus">
+                        <span class="badge bg-secondary">Inactive</span>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <h6 class="mb-2">
+                    <i class="fa-solid fa-users"></i> Detected Employees
+                </h6>
+                <div id="detectedList" style="max-height: 600px; overflow-y: auto;">
+                    <div class="alert alert-info small mb-0">
+                        Click "Start Detection" to begin face recognition.
+                    </div>
+                </div>
+            </div>
+            
+            <div class="alert alert-info small mt-3">
+                <strong><i class="fa-solid fa-lightbulb"></i> Tips:</strong>
+                <ul class="mb-0 ps-3">
+                    <li>Good lighting (well-lit environment)</li>
+                    <li>Face directly towards camera</li>
+                    <li>Keep distance 1-2 meters</li>
+                    <li>Clear background is better</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Reports - AI Facial Attendance System{% endblock %}
+
+{% block content %}
+<nav class="navbar px-4 mb-4">
+    <span class="navbar-brand fw-bold">
+        <i class="fa-solid fa-chart-bar"></i> Attendance Reports
+    </span>
+    <div>
+        <a href="/chart" class="btn btn-ai btn-sm me-2">
+            <i class="fa-solid fa-chart-line"></i> View Analytics
+        </a>
+        <a href="/dashboard" class="btn btn-outline-light btn-sm me-2">
+            <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
+        </a>
+        <a href="/logout" class="btn btn-outline-light btn-sm">
+            <i class="fa-solid fa-right-from-bracket"></i> Logout
+        </a>
+    </div>
+</nav>
+
+<div class="container-fluid mt-4">
+    <div class="glass-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0"><i class="fa-solid fa-table"></i> Attendance Records</h5>
+            <div>
+                <a href="/export_csv" class="btn btn-success btn-sm me-2">
+                    <i class="fa-solid fa-download"></i> Export CSV
+                </a>
+                <a href="/export_excel" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-file-excel"></i> Export Excel
+                </a>
+            </div>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Date</th>
+                        <th>IN Time</th>
+                        <th>OUT Time</th>
+                        <th>Hours</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if records %}
+                        {% for r in records %}
+                        <tr>
+                            <td>{{ r.employee_id }}</td>
+                            <td>{{ r.name }}</td>
+                            <td>{{ r.date }}</td>
+                            <td>{{ r.in_time }}</td>
+                            <td>{{ r.out_time }}</td>
+                            <td>{{ "%.2f"|format(r.work_hours) if r.work_hours else '0.00' }}</td>
+                            <td>
+                                {% if r.status == 'Present' %}
+                                    <span class="badge bg-success">Present</span>
+                                {% elif r.status == 'Absent' %}
+                                    <span class="badge bg-danger">Absent</span>
+                                {% else %}
+                                    <span class="badge bg-warning">{{ r.status }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                <i class="fa-solid fa-inbox"></i> No attendance records found
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
